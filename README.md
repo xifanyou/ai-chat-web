@@ -135,7 +135,7 @@ bun run preview      # 本地预览构建产物（端口 4173）
 
 ### 移动端适配
 
-- 桌面端左侧固定 280px 会话栏，`max-width: 768px` 以下改为抽屉 + 遮罩；
+- 桌面端左侧固定 272px 会话栏，`max-width: 768px` 以下改为抽屉 + 遮罩；
 - 输入区使用 `env(safe-area-inset-bottom)` 适配 iPhone 底部安全区，高度使用 `100dvh` 适配移动端浏览器地址栏；
 - 输入框回车发送做了 IME 判断（中文输入法选词时回车不会误发），`Shift + Enter` 换行；
 - `crypto.randomUUID` 在非 HTTPS 上下文（手机局域网 http 访问）不可用，`src/utils/id.ts` 做了降级。
