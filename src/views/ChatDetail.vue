@@ -543,7 +543,9 @@ function backToList() {
 
 .message {
   display: flex;
-  margin-bottom: 20px;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto 20px;
 }
 
 .message.user {
@@ -769,7 +771,7 @@ function backToList() {
   flex-shrink: 0;
   align-items: flex-end;
   gap: 10px;
-  padding: 12px 20px;
+  padding: 12px max(20px, calc((100% - 860px) / 2));
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
