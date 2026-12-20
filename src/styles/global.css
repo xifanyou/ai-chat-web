@@ -1,21 +1,40 @@
 :root {
-  --color-bg: #f7f8fa;
+  /* 底色与层级 */
+  --color-bg: #f6f7fb;
   --color-surface: #ffffff;
-  --color-border: #e5e7eb;
-  --color-text: #111827;
-  --color-text-secondary: #6b7280;
-  --color-text-muted: #9ca3af;
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-danger: #dc2626;
-  --color-danger-bg: #fef2f2;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --sidebar-width: 280px;
-  --header-height: 56px;
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --shadow-md: 0 6px 20px rgba(17, 24, 39, 0.08);
+  --color-elevated: #ffffff;
+  --color-border: #eceef3;
+  --color-border-strong: #dfe3ea;
+
+  /* 文字 */
+  --color-text: #12151c;
+  --color-text-secondary: #5b6472;
+  --color-text-muted: #98a2b3;
+
+  /* 品牌色 */
+  --color-primary: #4f63e6;
+  --color-primary-hover: #3f52d1;
+  --color-primary-soft: #eef1ff;
+  --gradient-brand: linear-gradient(135deg, #5568f0 0%, #7c5cf5 100%);
+  --gradient-orb: radial-gradient(circle at 30% 25%, #8b7bff 0%, #5568f0 55%, #3d4ecb 100%);
+
+  /* 状态色 */
+  --color-danger: #d92d20;
+  --color-danger-bg: #fef3f2;
+  --color-danger-border: #fecdca;
+
+  /* 尺寸 */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --sidebar-width: 272px;
+  --header-height: 60px;
+
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 2px 8px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 10px 30px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 20px 50px rgba(16, 24, 40, 0.1);
 }
 
 * {
@@ -35,7 +54,10 @@ body {
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   color: var(--color-text);
   background: var(--color-bg);
+  font-size: 15px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -49,8 +71,39 @@ input {
   font-family: inherit;
 }
 
-/* 移动端点击时不出现灰色高亮，滚动更顺滑 */
+/* 细滚动条，桌面端不抢视觉 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d5d9e2 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #d5d9e2;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #c2c8d4;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 .messages,
 .session-scroll {
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: rgba(85, 104, 240, 0.18);
 }

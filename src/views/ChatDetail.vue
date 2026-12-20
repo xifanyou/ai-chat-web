@@ -36,6 +36,8 @@ const emptyPrompts = [
   '写一个 Vue 3 的组合式函数示例'
 ]
 
+const promptIcons = ['◍', '✳', '⌘']
+
 /* ---------------- 会话切换 ---------------- */
 
 watch(
@@ -306,9 +308,12 @@ function backToList() {
           <h2>{{ session?.title ?? '会话不存在' }}</h2>
           <p v-if="session" class="header-sub">
             {{ messages.length }} 条消息
-            <span v-if="isStreaming">· 正在生成…</span>
           </p>
         </div>
+
+        <span v-if="isStreaming" class="header-pill">
+          <i /> 正在生成
+        </span>
       </header>
 
       <div v-if="!session" class="not-found">
@@ -324,130 +329,140 @@ function backToList() {
           class="messages"
           @scroll="handleScroll"
         >
-          <div v-if="messages.length === 0" class="welcome">
-            <div class="welcome-icon">✦</div>
-            <h3>有什么可以帮你？</h3>
-            <p>下面是示例问题，点击即可填入输入框。</p>
-            <div class="prompt-list">
-              <button
-                v-for="prompt in emptyPrompts"
-                :key="prompt"
-                class="prompt-chip"
-                @click="usePrompt(prompt)"
-              >
-                {{ prompt }}
-              </button>
-            </div>
-          </div>
+          <div class="messages-inner">
+            <section v-if="messages.length === 0" class="welcome">
+              <div class="orb"><span>✦</span></div>
+              <h3>今天想聊点什么？</h3>
+              <p>选一个示例问题，或者直接输入你的想法</p>
 
-          <div
-            v-for="message in messages"
-            :key="message.id"
-            :class="['message', message.role]"
-          >
-            <div class="bubble-wrap">
-              <div
-                v-if="message.content || message.status === 'streaming'"
-                class="bubble"
-              >
-                <span
-                  v-if="
-                    message.role === 'assistant' &&
-                    !message.content &&
-                    message.status === 'streaming'
-                  "
-                  class="typing"
-                >
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span>{{ message.content }}</span>
-                <span
-                  v-if="message.status === 'streaming' && message.content"
-                  class="caret"
-                />
-              </div>
-
-              <div class="meta">
-                <span>{{ formatMessageTime(message.createdAt) }}</span>
-                <span
-                  v-if="message.status === 'stopped'"
-                  class="tag"
-                >
-                  已停止生成
-                </span>
+              <div class="prompt-grid">
                 <button
-                  v-if="
-                    message.status === 'stopped' &&
-                    message.role === 'assistant'
-                  "
-                  class="link-btn"
-                  @click="retryMessage(message.id)"
+                  v-for="(prompt, index) in emptyPrompts"
+                  :key="prompt"
+                  class="prompt-card"
+                  @click="usePrompt(prompt)"
                 >
-                  重新生成
+                  <span class="prompt-ico">{{ promptIcons[index] }}</span>
+                  <span class="prompt-text">{{ prompt }}</span>
+                  <span class="prompt-arrow">→</span>
                 </button>
               </div>
+            </section>
 
-              <div
-                v-if="message.status === 'error'"
-                class="error-box"
-              >
-                <span>{{ message.error }}</span>
-                <button
-                  class="retry-btn"
-                  @click="retryMessage(message.id)"
-                >
-                  重试
-                </button>
+            <div
+              v-for="message in messages"
+              :key="message.id"
+              :class="['row', message.role]"
+            >
+              <div v-if="message.role === 'assistant'" class="avatar">
+                ✦
+              </div>
+
+              <div class="content">
+                <template v-if="message.role === 'assistant'">
+                  <div
+                    v-if="message.content || message.status === 'streaming'"
+                    class="answer"
+                  >
+                    <span
+                      v-if="!message.content && message.status === 'streaming'"
+                      class="typing"
+                    >
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>{{ message.content }}</span>
+                    <span
+                      v-if="message.status === 'streaming' && message.content"
+                      class="caret"
+                    />
+                  </div>
+                </template>
+
+                <div v-else class="bubble">{{ message.content }}</div>
+
+                <div class="meta">
+                  <span>{{ formatMessageTime(message.createdAt) }}</span>
+                  <span v-if="message.status === 'stopped'" class="tag">
+                    已停止生成
+                  </span>
+                  <button
+                    v-if="
+                      message.status === 'stopped' &&
+                      message.role === 'assistant'
+                    "
+                    class="link-btn"
+                    @click="retryMessage(message.id)"
+                  >
+                    重新生成
+                  </button>
+                </div>
+
+                <div v-if="message.status === 'error'" class="error-box">
+                  <span class="error-text">{{ message.error }}</span>
+                  <button class="retry-btn" @click="retryMessage(message.id)">
+                    重试
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <button
-          v-if="!shouldAutoScroll && isStreaming"
-          class="scroll-bottom"
-          @click="scrollToLatest"
-        >
-          回到底部
-        </button>
+        <transition name="pop">
+          <button
+            v-if="!shouldAutoScroll && isStreaming"
+            class="scroll-bottom"
+            @click="scrollToLatest"
+          >
+            ↓ 回到底部
+          </button>
+        </transition>
 
-        <footer class="input-area">
-          <div class="input-box">
-            <textarea
-              ref="textareaRef"
-              v-model="input"
-              rows="1"
-              placeholder="发送消息，Enter 发送 / Shift + Enter 换行"
-              @keydown.enter="handleEnter"
-            />
+        <footer class="composer">
+          <div class="composer-inner">
+            <div class="field">
+              <textarea
+                ref="textareaRef"
+                v-model="input"
+                rows="1"
+                placeholder="给 AI 发消息…"
+                @keydown.enter="handleEnter"
+              />
+
+              <button
+                v-if="isStreaming"
+                class="submit stop"
+                @click="stopGeneration"
+              >
+                <i class="stop-dot" /> 停止生成
+              </button>
+              <button
+                v-else
+                class="submit"
+                :disabled="!canSend"
+                aria-label="发送"
+                title="发送"
+                @click="sendMessage"
+              >
+                ↑
+              </button>
+            </div>
+
+            <p class="hint">
+              <span>Enter 发送 · Shift + Enter 换行</span>
+              <span class="hint-dot">·</span>
+              <span>内容由 AI 生成</span>
+              <template v-if="USE_MOCK">
+                <span class="hint-dot">·</span>
+                <label class="mock-switch" title="仅 Mock 模式下可用，用于演示失败重试">
+                  <input v-model="simulateError" type="checkbox" />
+                  <span>模拟失败</span>
+                </label>
+              </template>
+            </p>
           </div>
-
-          <button
-            v-if="isStreaming"
-            class="action-btn stop"
-            @click="stopGeneration"
-          >
-            停止生成
-          </button>
-          <button
-            v-else
-            class="action-btn send"
-            :disabled="!canSend"
-            @click="sendMessage"
-          >
-            发送
-          </button>
-
-          <label
-            v-if="USE_MOCK"
-            class="mock-switch"
-            title="仅 Mock 模式下可用，用于演示失败重试"
-          >
-            <input v-model="simulateError" type="checkbox" />
-            模拟失败
-          </label>
         </footer>
       </template>
     </main>
@@ -460,7 +475,7 @@ function backToList() {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-bg);
 }
 
 .desktop-sidebar {
@@ -473,19 +488,19 @@ function backToList() {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  background: var(--color-bg);
 }
 
-/* 头部 */
+/* ---------- 顶部 ---------- */
 .chat-header {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   height: var(--header-height);
-  padding: 0 12px;
+  padding: 0 18px;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
 }
 
 .header-text {
@@ -498,14 +513,45 @@ function backToList() {
   overflow: hidden;
   font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .header-sub {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: 11.5px;
+}
+
+.header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.header-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 
 .icon-btn {
@@ -516,16 +562,17 @@ function backToList() {
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  transition: background 0.18s, color 0.18s;
 }
 
 .icon-btn:hover {
-  background: var(--color-bg);
+  background: #f2f4f7;
   color: var(--color-text);
 }
 
@@ -533,60 +580,76 @@ function backToList() {
   display: none;
 }
 
-/* 消息区 */
+/* ---------- 消息区 ---------- */
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 24px 20px 8px;
-  scroll-behavior: smooth;
+  padding: 8px 0 4px;
 }
 
-.message {
+.messages-inner {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 24px 24px 8px;
+}
+
+.row {
   display: flex;
-  width: 100%;
-  max-width: 860px;
-  margin: 0 auto 20px;
+  gap: 12px;
+  margin-bottom: 26px;
 }
 
-.message.user {
+.row.user {
   justify-content: flex-end;
 }
 
-.message.assistant {
-  justify-content: flex-start;
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--gradient-orb);
+  box-shadow: 0 4px 12px rgba(85, 104, 240, 0.32);
+  color: #fff;
+  font-size: 14px;
 }
 
-.bubble-wrap {
-  display: flex;
-  flex-direction: column;
-  max-width: min(80%, 720px);
+.content {
   min-width: 0;
 }
 
-.message.user .bubble-wrap {
+.row.assistant .content {
+  flex: 1;
+  padding-top: 3px;
+}
+
+.row.user .content {
+  display: flex;
+  max-width: 78%;
+  flex-direction: column;
   align-items: flex-end;
 }
 
-.bubble {
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
-  font-size: 14px;
-  line-height: 1.7;
+.answer {
+  color: #1b202b;
+  font-size: 15px;
+  line-height: 1.85;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-.message.assistant .bubble {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.message.user .bubble {
-  border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);
-  background: var(--color-primary);
+.bubble {
+  padding: 11px 16px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--gradient-brand);
+  box-shadow: 0 6px 18px rgba(85, 104, 240, 0.22);
   color: #fff;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .caret {
@@ -594,6 +657,7 @@ function backToList() {
   width: 2px;
   height: 15px;
   margin-left: 2px;
+  border-radius: 2px;
   background: var(--color-primary);
   vertical-align: -2px;
   animation: blink 1s steps(2, start) infinite;
@@ -607,16 +671,16 @@ function backToList() {
 
 .typing {
   display: inline-flex;
-  gap: 4px;
-  padding: 2px 0;
+  gap: 5px;
+  padding: 6px 2px;
 }
 
 .typing i {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--color-text-muted);
-  animation: bounce 1.2s infinite ease-in-out;
+  background: #c3c9e0;
+  animation: fade 1.2s infinite ease-in-out;
 }
 
 .typing i:nth-child(2) {
@@ -627,16 +691,13 @@ function backToList() {
   animation-delay: 0.3s;
 }
 
-@keyframes bounce {
+@keyframes fade {
   0%,
-  80%,
   100% {
-    transform: translateY(0);
-    opacity: 0.4;
+    opacity: 1;
   }
   40% {
-    transform: translateY(-4px);
-    opacity: 1;
+    opacity: 0.25;
   }
 }
 
@@ -644,16 +705,21 @@ function backToList() {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin-top: 6px;
+  margin-top: 8px;
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: 11.5px;
+}
+
+.row.user .meta {
+  justify-content: flex-end;
 }
 
 .tag {
-  padding: 1px 6px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: #f2f4f7;
   color: var(--color-text-secondary);
+  font-size: 11px;
 }
 
 .link-btn {
@@ -661,7 +727,7 @@ function backToList() {
   border: none;
   background: none;
   color: var(--color-primary);
-  font-size: 11px;
+  font-size: 11.5px;
   cursor: pointer;
 }
 
@@ -671,21 +737,26 @@ function backToList() {
 
 .error-box {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px solid #fecaca;
-  border-radius: var(--radius-sm);
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger-border);
+  border-radius: 12px;
   background: var(--color-danger-bg);
   color: var(--color-danger);
-  font-size: 12px;
+  font-size: 12.5px;
+}
+
+.error-text {
+  flex: 1;
 }
 
 .retry-btn {
-  padding: 3px 10px;
-  border: 1px solid #fca5a5;
-  border-radius: 6px;
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: 1px solid #fda29b;
+  border-radius: 999px;
   background: #fff;
   color: var(--color-danger);
   font-size: 12px;
@@ -693,156 +764,256 @@ function backToList() {
 }
 
 .retry-btn:hover {
-  background: #fee2e2;
+  background: #fee4e2;
 }
 
-/* 空状态 */
+/* ---------- 空状态 ---------- */
 .welcome {
-  max-width: 560px;
-  margin: 8vh auto 0;
+  padding: 7vh 0 0;
   text-align: center;
 }
 
-.welcome-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: #eff6ff;
-  color: var(--color-primary);
-  font-size: 22px;
+.orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 22px;
+  background: var(--gradient-orb);
+  box-shadow: 0 18px 34px rgba(85, 104, 240, 0.3);
+  color: #fff;
+  font-size: 26px;
 }
 
 .welcome h3 {
-  margin: 16px 0 6px;
-  font-size: 18px;
+  margin: 24px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .welcome p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
-.prompt-list {
+.prompt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.prompt-card {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.prompt-chip {
-  padding: 12px 14px;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: 16px;
   background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
   color: var(--color-text);
-  font-size: 13px;
-  text-align: left;
   cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  text-align: left;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
 }
 
-.prompt-chip:hover {
-  border-color: #bfdbfe;
-  box-shadow: var(--shadow-sm);
+.prompt-card:hover {
+  border-color: #cfd7ff;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.prompt-ico {
+  color: var(--color-primary);
+  font-size: 15px;
+}
+
+.prompt-text {
+  flex: 1;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.prompt-arrow {
+  color: var(--color-primary);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.prompt-card:hover .prompt-arrow {
+  opacity: 1;
+  transform: translateX(0);
 }
 
 .scroll-bottom {
   position: absolute;
-  bottom: 96px;
+  bottom: 148px;
   left: 50%;
-  padding: 6px 14px;
+  padding: 7px 14px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);
-  color: var(--color-text-secondary);
   box-shadow: var(--shadow-md);
+  color: var(--color-text-secondary);
   font-size: 12px;
   transform: translateX(-50%);
   cursor: pointer;
 }
 
-/* 输入区 */
-.input-area {
-  display: flex;
-  flex-shrink: 0;
-  align-items: flex-end;
-  gap: 10px;
-  padding: 12px max(20px, calc((100% - 860px) / 2));
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
+.pop-enter-active,
+.pop-leave-active {
+  transition: opacity 0.2s, transform 0.2s;
 }
 
-.input-box {
+.pop-enter-from,
+.pop-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 6px);
+}
+
+/* ---------- 输入区 ---------- */
+.composer {
+  flex-shrink: 0;
+  padding: 10px 24px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(
+    to top,
+    var(--color-bg) 62%,
+    rgba(246, 247, 251, 0)
+  );
+}
+
+.composer-inner {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.field {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.field:focus-within {
+  border-color: #b7c1fb;
+  box-shadow: 0 0 0 4px rgba(85, 104, 240, 0.1), var(--shadow-md);
+}
+
+.field textarea {
+  display: block;
   flex: 1;
   min-width: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.input-box:focus-within {
-  border-color: var(--color-primary);
-  background: var(--color-surface);
-}
-
-.input-box textarea {
-  display: block;
-  width: 100%;
-  max-height: 160px;
+  max-height: 168px;
   padding: 8px 0;
   border: none;
   background: transparent;
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
   outline: none;
   resize: none;
 }
 
-.action-btn {
-  flex-shrink: 0;
-  height: 40px;
-  padding: 0 18px;
-  border: none;
-  border-radius: var(--radius-md);
-  color: #fff;
-  font-size: 14px;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.action-btn.send {
-  background: var(--color-primary);
-}
-
-.action-btn.send:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.action-btn.send:disabled {
-  background: #c7d2fe;
-  cursor: not-allowed;
-}
-
-.action-btn.stop {
-  background: var(--color-danger);
+.field textarea::placeholder {
+  color: #a9b0bf;
 }
 
 .mock-switch {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mock-switch input {
+  width: 12px;
+  height: 12px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.hint-dot {
+  margin: 0 6px;
+  color: #d3d8e2;
+}
+
+.submit {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--gradient-brand);
+  box-shadow: 0 6px 16px rgba(85, 104, 240, 0.28);
+  color: #fff;
+  font-size: 17px;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.2s, box-shadow 0.2s;
+}
+
+.submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(85, 104, 240, 0.36);
+}
+
+.submit:disabled {
+  background: #e9ebf7;
+  box-shadow: none;
+  color: #b4bbd2;
+  cursor: not-allowed;
+}
+
+.submit.stop {
+  width: auto;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--color-danger-border);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: none;
+  color: var(--color-danger);
+  font-size: 12.5px;
+}
+
+.submit.stop:hover {
+  background: var(--color-danger-bg);
+  box-shadow: none;
+  transform: none;
+}
+
+.stop-dot {
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.hint {
   display: flex;
   align-items: center;
-  gap: 4px;
-  align-self: center;
+  justify-content: center;
+  margin: 8px 0 0;
   color: var(--color-text-muted);
   font-size: 11px;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
 .not-found {
@@ -857,21 +1028,23 @@ function backToList() {
 }
 
 .primary-btn {
-  padding: 10px 18px;
+  padding: 10px 20px;
   border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
+  border-radius: 999px;
+  background: var(--gradient-brand);
+  box-shadow: 0 8px 18px rgba(85, 104, 240, 0.26);
   color: #fff;
   cursor: pointer;
 }
 
-/* 移动端 */
+/* ---------- 移动端 ---------- */
 .mask {
   display: none;
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(17, 24, 39, 0.45);
+  background: rgba(16, 24, 40, 0.42);
+  backdrop-filter: blur(2px);
 }
 
 .mobile-drawer {
@@ -881,11 +1054,11 @@ function backToList() {
   bottom: 0;
   left: 0;
   z-index: 30;
-  width: min(82vw, 300px);
+  width: min(84vw, 300px);
   background: var(--color-surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
   transform: translateX(-100%);
-  transition: transform 0.25s ease;
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .mobile-drawer.open {
@@ -923,21 +1096,46 @@ function backToList() {
     display: block;
   }
 
-  .messages {
-    padding: 16px 12px 8px;
+  .chat-header {
+    padding: 0 12px;
   }
 
-  .bubble-wrap {
-    max-width: 88%;
+  .messages-inner {
+    padding: 16px 16px 4px;
   }
 
-  .input-area {
-    gap: 8px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  .row {
+    margin-bottom: 22px;
+  }
+
+  .row.user .content {
+    max-width: 84%;
+  }
+
+  .welcome {
+    padding-top: 4vh;
+  }
+
+  .welcome h3 {
+    font-size: 19px;
+  }
+
+  .prompt-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .prompt-arrow {
+    opacity: 1;
+    transform: none;
+  }
+
+  .composer {
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
   }
 
   .scroll-bottom {
-    bottom: 88px;
+    bottom: 136px;
   }
 
   .mock-switch {

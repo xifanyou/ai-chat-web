@@ -123,7 +123,25 @@ export const useSessionStore = defineStore('session', {
 
   persist: {
     key: 'ai-chat-sessions',
-    // 会话内容可能较长，localStorage 足够；如超出配额会抛错，这里不静默吞掉
-    storage: localStorage
+    storage: localStorage,
+
+    /**
+     * 刷新 / 重开页面时，上一次没跑完的消息会停在 streaming，
+     * 但此时已经没有对应的请求了，恢复出来后要落定为「已停止」，
+     * 否则会一直显示光标闪烁且无法再触发停止。
+     */
+    afterHydrate(context) {
+      const store = context.store as unknown as {
+        sessions: ChatSession[]
+      }
+
+      for (const session of store.sessions) {
+        for (const message of session.messages) {
+          if (message.status === 'streaming' || message.status === 'sending') {
+            message.status = 'stopped'
+          }
+        }
+      }
+    }
   }
 })

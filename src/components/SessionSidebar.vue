@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
 import { useRequestStore } from '../stores/request'
 import { formatSessionTime } from '../utils/time'
+import type { ChatSession } from '../types/chat'
 
 const emit = defineEmits<{ navigate: [] }>()
 
@@ -12,6 +14,31 @@ const sessionStore = useSessionStore()
 const requestStore = useRequestStore()
 
 const activeId = () => String(route.params.sessionId ?? '')
+
+/** 按「今天 / 昨天 / 更早」分组，会话多时更好找 */
+const groups = computed(() => {
+  const now = new Date()
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime()
+  const startOfYesterday = startOfToday - 86400000
+
+  const buckets: Array<{ label: string; items: ChatSession[] }> = [
+    { label: '今天', items: [] },
+    { label: '昨天', items: [] },
+    { label: '更早', items: [] }
+  ]
+
+  for (const session of sessionStore.sortedSessions) {
+    if (session.updatedAt >= startOfToday) buckets[0].items.push(session)
+    else if (session.updatedAt >= startOfYesterday) buckets[1].items.push(session)
+    else buckets[2].items.push(session)
+  }
+
+  return buckets.filter(bucket => bucket.items.length > 0)
+})
 
 function createSession() {
   const id = sessionStore.createSession()
@@ -38,7 +65,6 @@ function deleteSession(id: string, event: MouseEvent) {
   requestStore.abortSession(id)
   sessionStore.deleteSession(id)
 
-  // 删掉的正是当前打开的会话时跳回列表
   if (id === activeId()) {
     router.replace('/chat-list')
   }
@@ -47,12 +73,14 @@ function deleteSession(id: string, event: MouseEvent) {
 
 <template>
   <aside class="session-sidebar">
-    <div class="sidebar-head">
-      <button class="new-btn" @click="createSession">
-        <span class="plus">+</span> 新建会话
-      </button>
+    <div class="sidebar-brand">
+      <div class="brand-mark">✦</div>
+      <div class="brand-text">
+        <strong>AI 对话</strong>
+        <span>{{ sessionStore.sessions.length }} 个会话</span>
+      </div>
       <button
-        class="list-btn"
+        class="ghost-btn"
         title="会话列表页"
         @click="router.push('/chat-list')"
       >
@@ -60,34 +88,45 @@ function deleteSession(id: string, event: MouseEvent) {
       </button>
     </div>
 
-    <div class="session-scroll">
-      <div
-        v-for="session in sessionStore.sortedSessions"
-        :key="session.id"
-        :class="['session-row', { active: session.id === activeId() }]"
-        @click="enterSession(session.id)"
-      >
-        <div class="session-text">
-          <div class="title">{{ session.title }}</div>
-          <div class="time">
-            {{ formatSessionTime(session.updatedAt) }}
-            <span v-if="session.messages.length">
-              · {{ session.messages.length }} 条
-            </span>
-          </div>
-        </div>
+    <div class="sidebar-actions">
+      <button class="new-btn" @click="createSession">
+        <span class="plus">+</span> 新建会话
+      </button>
+    </div>
 
-        <button
-          class="delete"
-          title="删除会话"
-          @click="deleteSession(session.id, $event)"
+    <div class="session-scroll">
+      <div v-for="group in groups" :key="group.label" class="group">
+        <p class="group-label">{{ group.label }}</p>
+
+        <div
+          v-for="session in group.items"
+          :key="session.id"
+          :class="['session-row', { active: session.id === activeId() }]"
+          @click="enterSession(session.id)"
         >
-          ×
-        </button>
+          <div class="session-text">
+            <div class="title">{{ session.title }}</div>
+            <div class="time">
+              {{ formatSessionTime(session.updatedAt) }}
+              <span v-if="session.messages.length">
+                · {{ session.messages.length }} 条
+              </span>
+            </div>
+          </div>
+
+          <button
+            class="delete"
+            title="删除会话"
+            @click="deleteSession(session.id, $event)"
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       <div v-if="sessionStore.sessions.length === 0" class="empty">
-        还没有会话，点上方新建一个
+        <p>还没有会话</p>
+        <span>点击上方「新建会话」开始</span>
       </div>
     </div>
   </aside>
@@ -100,72 +139,133 @@ function deleteSession(id: string, event: MouseEvent) {
   height: 100%;
   flex-direction: column;
   border-right: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: linear-gradient(180deg, #fbfbfe 0%, #f7f8fc 100%);
 }
 
-.sidebar-head {
+.sidebar-brand {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
-  padding: 12px;
+  padding: 18px 16px 10px;
 }
 
-.new-btn {
-  flex: 1;
-  padding: 10px 12px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
+.brand-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--gradient-orb);
+  box-shadow: 0 6px 14px rgba(85, 104, 240, 0.28);
   color: #fff;
+  font-size: 15px;
+}
+
+.brand-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.brand-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.brand-text span {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+
+.ghost-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
   font-size: 14px;
   cursor: pointer;
 }
 
+.ghost-btn:hover {
+  background: #eef0f7;
+  color: var(--color-text);
+}
+
+.sidebar-actions {
+  padding: 4px 12px 12px;
+}
+
+.new-btn {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 12px;
+  background: var(--gradient-brand);
+  box-shadow: 0 8px 18px rgba(85, 104, 240, 0.24);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+
 .new-btn:hover {
-  background: var(--color-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(85, 104, 240, 0.3);
 }
 
 .plus {
-  margin-right: 2px;
+  font-size: 15px;
   font-weight: 600;
-}
-
-.list-btn {
-  width: 36px;
-  height: 38px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-
-.list-btn:hover {
-  background: var(--color-bg);
 }
 
 .session-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 0 8px 12px;
+  padding: 0 10px 16px;
+}
+
+.group + .group {
+  margin-top: 6px;
+}
+
+.group-label {
+  margin: 10px 0 6px;
+  padding: 0 8px;
+  color: #aeb5c4;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .session-row {
+  position: relative;
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 10px;
-  margin-bottom: 4px;
-  border-radius: var(--radius-md);
+  padding: 9px 10px;
+  margin-bottom: 2px;
+  border-radius: 11px;
   cursor: pointer;
+  transition: background 0.16s;
 }
 
 .session-row:hover {
-  background: #f3f4f6;
+  background: #eff1f9;
 }
 
 .session-row.active {
-  background: #eff6ff;
+  background: #fff;
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px #e7eafd;
 }
 
 .session-text {
@@ -175,8 +275,8 @@ function deleteSession(id: string, event: MouseEvent) {
 
 .title {
   overflow: hidden;
-  color: var(--color-text);
-  font-size: 14px;
+  color: #22262f;
+  font-size: 13.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -187,22 +287,24 @@ function deleteSession(id: string, event: MouseEvent) {
 }
 
 .time {
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .delete {
-  width: 24px;
-  height: 24px;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--color-text-muted);
-  font-size: 18px;
+  color: #b6bccb;
+  font-size: 16px;
   line-height: 1;
   opacity: 0;
   cursor: pointer;
+  transition: opacity 0.16s, background 0.16s, color 0.16s;
 }
 
 .session-row:hover .delete,
@@ -211,19 +313,27 @@ function deleteSession(id: string, event: MouseEvent) {
 }
 
 .delete:hover {
-  background: var(--color-danger-bg);
+  background: #fee4e2;
   color: var(--color-danger);
 }
 
 .empty {
-  padding: 32px 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
+  padding: 40px 16px;
   text-align: center;
 }
 
+.empty p {
+  margin: 0 0 4px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.empty span {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+
 @media (hover: none) {
-  /* 触屏没有 hover，删除按钮常显 */
   .delete {
     opacity: 1;
   }
